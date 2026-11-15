@@ -36,7 +36,7 @@ export function dep(name, extra) {
 
 // Python versions the fleet tests in CI, oldest first. Keep in sync with the
 // ci.yml matrix and with the option list in index.html.
-export const PYTHON_VERSIONS = ['3.11', '3.12', '3.13', '3.14'];
+export const PYTHON_VERSIONS = ['3.11', '3.12', '3.13', '3.14', '3.15'];
 
 // Trove classifiers for a module whose floor is `pyver`, covering every tested
 // version from that floor up. Without these, PyPI shows the package as
