@@ -1,5 +1,7 @@
 // tests.js — Test scaffold with conftest
 
+import { dep } from '../versions.js';
+
 export default {
   name: 'tests',
   description: 'pytest test scaffold with fixtures',
@@ -12,19 +14,9 @@ export default {
     const pkg = config.packageName;
     const hasFastapi = config.modules.includes('fastapi');
 
-    let conftest = `import asyncio
-
-import pytest
-
-from pico_boot import init
-from pico_ioc import configuration, YamlTreeSource
+    let conftest = `import pytest
+from pico_ioc import YamlTreeSource, configuration
 `;
-
-    if (hasFastapi) {
-      conftest += `from fastapi import FastAPI
-from fastapi.testclient import TestClient
-`;
-    }
 
     const PKG_OF = {
       fastapi: 'pico_fastapi', sqlalchemy: 'pico_sqlalchemy', celery: 'pico_celery',
@@ -32,36 +24,30 @@ from fastapi.testclient import TestClient
       'server-auth': 'pico_server_auth', actuator: 'pico_actuator',
       resilience: 'pico_resilience', cache: 'pico_caching', otel: 'pico_otel',
     };
-    const explicitModules = ['"' + pkg + '"']
-      .concat(config.modules.filter((m) => PKG_OF[m]).map((m) => '"' + PKG_OF[m] + '"'))
-      .join(', ');
+    // Explicit list: pico-testing turns plugin auto-discovery off in tests, so
+    // the composition does not depend on what else is installed in the venv.
+    const modules = [pkg]
+      .concat(config.modules.filter((m) => PKG_OF[m]).map((m) => PKG_OF[m]))
+      .map((m) => `    "${m}",\n`)
+      .join('');
 
     conftest += `
-
-@pytest.fixture(autouse=True)
-def _deterministic_plugins(monkeypatch):
-    \"\"\"Same composition as production, immune to extra packages in the venv.\"\"\"
-    monkeypatch.setenv("PICO_BOOT_AUTO_PLUGINS", "false")
+MODULES = [
+${modules}]
 
 
 @pytest.fixture
-def container():
+def container(make_container):
     config = configuration(YamlTreeSource("application.yaml"))
-    c = init(
-        modules=[${explicitModules}],
-        config=config,
-    )
-    yield c
-    asyncio.run(c.ashutdown())
+    return make_container(*MODULES, config=config, boot=True)
 `;
 
     if (hasFastapi) {
       conftest += `
 
 @pytest.fixture
-def client(container):
-    app = container.get(FastAPI)
-    return TestClient(app)
+def client(container, make_client):
+    return make_client(container)
 `;
     }
 
@@ -74,6 +60,7 @@ def test_greet(container):
 `;
 
     return {
+      devDependencies: ['"pytest>=8"', dep('pico-testing')],
       files: {
         'tests/__init__.py': '',
         'tests/conftest.py': conftest,

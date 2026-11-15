@@ -21,8 +21,8 @@ export default {
     files[`${dir}/__init__.py`] = '';
 
     // --- tasks.py (worker side) ---
-    files[`${dir}/tasks.py`] = `from pico_ioc import component
-from pico_celery import task
+    files[`${dir}/tasks.py`] = `from pico_celery import task
+from pico_ioc import component
 
 
 @component(scope="prototype")
@@ -50,9 +50,10 @@ class NotificationTasks:
 Run:
     celery -A examples.celery_tasks.worker:celery_app worker --loglevel=info
 """
+
 from celery import Celery
 from pico_boot import init
-from pico_ioc import configuration, YamlTreeSource
+from pico_ioc import YamlTreeSource, configuration
 
 config = configuration(YamlTreeSource("application.yaml"))
 
@@ -67,9 +68,10 @@ celery_app = container.get(Celery)
 Run:
     python -m examples.celery_tasks.client
 """
+
 from pico_boot import init
-from pico_ioc import configuration, YamlTreeSource
 from pico_celery import celery, send_task
+from pico_ioc import YamlTreeSource, configuration
 
 
 @celery

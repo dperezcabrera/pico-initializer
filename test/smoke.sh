@@ -47,7 +47,9 @@ for ((mask=0; mask<combo_count; mask++)); do
             pythonVersion: "3.12",
             modules: $modules,
             includeDocker: true,
-            includeTests: true
+            includeTests: true,
+            includeExample: true,
+            includeExampleCelery: true
         }')
 
     dir="${WORK}/test-${mask}"
@@ -68,6 +70,17 @@ for ((mask=0; mask<combo_count; mask++)); do
         echo "FAIL (compile)"
         FAIL=$((FAIL+1))
         ERRORS="${ERRORS}\n  ${label}: compile error — ${compile_out}"
+        continue
+    fi
+
+    # Lint check — generated code must pass ruff as the user will run it
+    # (sorted imports, no undefined names, formatted); from inside the project
+    # so its package is detected as first-party.
+    lint_out=$(cd "$dir" && ruff check --no-cache -q --select E,F,I,W . 2>&1 && ruff format --no-cache --check -q . 2>&1) || true
+    if [ -n "$lint_out" ]; then
+        echo "FAIL (lint)"
+        FAIL=$((FAIL+1))
+        ERRORS="${ERRORS}\n  ${label}: lint — $(echo "$lint_out" | head -3)"
         continue
     fi
 

@@ -14,10 +14,9 @@ export default {
 
     return {
       files: {
-        [`${pkg}/models.py`]: `from sqlalchemy import String
+        [`${pkg}/models.py`]: `from pico_sqlalchemy import AppBase
+from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
-
-from pico_sqlalchemy import AppBase
 
 
 class ExampleEntity(AppBase):
@@ -55,7 +54,7 @@ class ExampleRepository:
       dependencies: [dep('pico-sqlalchemy'), '"aiosqlite>=0.20.0"'],
       requirements: ['pico-sqlalchemy', 'aiosqlite'],
       yaml: `\ndatabase:\n  url: "sqlite+aiosqlite:///data.db"\n  echo: true\n`,
-      serviceImports: `\nfrom ${pkg}.repositories import ExampleRepository\n`,
+      serviceImports: `from ${pkg}.repositories import ExampleRepository\n`,
       serviceDeps: ['repo: ExampleRepository'],
       serviceAssignments: ['        self.repo = repo'],
     };

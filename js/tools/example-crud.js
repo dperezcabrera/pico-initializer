@@ -21,10 +21,9 @@ export default {
     const files = {};
 
     // --- models.py ---
-    files[`${dir}/models.py`] = `from sqlalchemy import Integer, String, Float, Boolean
+    files[`${dir}/models.py`] = `from pico_sqlalchemy import AppBase
+from sqlalchemy import Boolean, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
-
-from pico_sqlalchemy import AppBase
 
 
 class Product(AppBase):
@@ -39,11 +38,12 @@ class Product(AppBase):
 `;
 
     // --- schemas.py ---
-    files[`${dir}/schemas.py`] = `from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Self
+    files[`${dir}/schemas.py`] = `from typing import Self
 
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # --- HTTP schemas ---
+
 
 class ProductCreate(BaseModel):
     name: str = Field(min_length=2, max_length=100)
@@ -100,6 +100,7 @@ class ProductListResponse(BaseModel):
 
 # --- Domain schema (for pico-pydantic @validate) ---
 
+
 class ProductData(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=500)
@@ -113,7 +114,7 @@ class ProductData(BaseModel):
 `;
 
     // --- repositories.py ---
-    files[`${dir}/repositories.py`] = `from pico_sqlalchemy import repository, query, SessionManager, get_session
+    files[`${dir}/repositories.py`] = `from pico_sqlalchemy import SessionManager, get_session, query, repository
 
 from .models import Product
 
@@ -148,17 +149,14 @@ class ProductRepository:
 `;
 
     // --- services.py ---
-    let serviceImports = `from pico_ioc import component
-from pico_sqlalchemy import transactional, PageRequest, Page
-from fastapi import HTTPException, status
+    const serviceImports = `from fastapi import HTTPException, status
+from pico_ioc import component
+${hasPydantic ? 'from pico_pydantic import validate\n' : ''}from pico_sqlalchemy import Page, PageRequest, transactional
 
 from .models import Product
 from .repositories import ProductRepository
 from .schemas import ProductData
 `;
-    if (hasPydantic) {
-      serviceImports += `from pico_pydantic import validate\n`;
-    }
 
     const validateDeco = hasPydantic ? '    @validate\n' : '';
 
@@ -219,18 +217,17 @@ ${validateDeco}    @transactional
 `;
 
     // --- controllers.py ---
-    let controllerImports = `from pico_fastapi import controller, get, post, put, patch, delete
-from fastapi import Query, status
+    const controllerImports = `from fastapi import Query, status
+${hasAuth ? 'from pico_client_auth import allow_anonymous, requires_role\n' : ''}from pico_fastapi import controller, delete, get, patch, post, put
 
-from .services import ProductService
 from .schemas import (
-    ProductCreate, ProductUpdate,
-    ProductResponse, ProductListResponse,
+    ProductCreate,
+    ProductListResponse,
+    ProductResponse,
+    ProductUpdate,
 )
+from .services import ProductService
 `;
-    if (hasAuth) {
-      controllerImports += `from pico_client_auth import allow_anonymous, requires_role\n`;
-    }
 
     const publicDeco = hasAuth ? '    @allow_anonymous\n' : '';
     const managerDeco = hasAuth ? '    @requires_role("product-manager")\n' : '';
@@ -305,7 +302,7 @@ ${adminDeco}    async def delete_product(self, product_id: int):
     files[`${dir}/database.py`] = `import asyncio
 
 from pico_ioc import component
-from pico_sqlalchemy import DatabaseConfigurer, AppBase
+from pico_sqlalchemy import AppBase, DatabaseConfigurer
 
 
 @component
@@ -321,6 +318,7 @@ class SchemaSetup(DatabaseConfigurer):
         async def _create():
             async with engine.begin() as conn:
                 await conn.run_sync(self.base.metadata.create_all)
+
         asyncio.run(_create())
 `;
 
@@ -329,8 +327,8 @@ class SchemaSetup(DatabaseConfigurer):
 
     // --- auth.py (optional) ---
     if (hasAuth) {
-      files[`${dir}/auth.py`] = `from pico_ioc import component
-from pico_client_auth import RoleResolver, TokenClaims
+      files[`${dir}/auth.py`] = `from pico_client_auth import TokenClaims
+from pico_ioc import component
 
 
 @component
@@ -344,10 +342,7 @@ class KeycloakRoleResolver:
     async def resolve(self, claims: TokenClaims, raw_claims: dict) -> list[str]:
         realm_roles = raw_claims.get("realm_access", {}).get("roles", [])
         client_roles = (
-            raw_claims
-            .get("resource_access", {})
-            .get("my-api", {})
-            .get("roles", [])
+            raw_claims.get("resource_access", {}).get("my-api", {}).get("roles", [])
         )
         return list(set(realm_roles + client_roles))
 `;

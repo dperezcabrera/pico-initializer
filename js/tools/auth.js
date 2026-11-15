@@ -17,7 +17,7 @@ export default {
 
     // Only generate controller decorator example if fastapi is also selected
     if (hasFastapi) {
-      files[`${pkg}/secure_controller.py`] = `from pico_client_auth import requires_role, allow_anonymous
+      files[`${pkg}/secure_controller.py`] = `from pico_client_auth import allow_anonymous, requires_role
 from pico_fastapi import controller, get
 
 from ${pkg}.services import ExampleService

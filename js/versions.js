@@ -24,6 +24,7 @@ export const PICO_VERSIONS = {
   'pico-data-redis': '~=0.1.1',
   'pico-rabbitmq': '~=0.1.2',
   'pico-kafka': '~=0.1.6',
+  'pico-testing': '~=0.2.1',
 };
 
 // Returns a quoted requirement string for pyproject.toml, e.g.

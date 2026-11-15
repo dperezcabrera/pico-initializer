@@ -19,16 +19,18 @@ export default {
 
     // Merge contributions from sibling tools
     const deps = [dep('pico-ioc', 'yaml'), dep('pico-boot')];
+    const devDeps = [];
     const reqs = ['pico-boot', 'pico-ioc[yaml]'];
     let yaml = `app:\n  name: "${config.projectName}"\n  debug: false\n`;
     let configClasses = '';
     let serviceImports = '';
-    const serviceDeps = ['config: "AppSettings"'];
+    const serviceDeps = ['config: AppSettings'];
     const serviceAssigns = ['        self.config = config'];
 
     if (contributions) {
       for (const c of contributions) {
         if (c.dependencies) deps.push(...c.dependencies);
+        if (c.devDependencies) devDeps.push(...c.devDependencies);
         if (c.requirements) reqs.push(...c.requirements);
         if (c.yaml) yaml += c.yaml;
         if (c.configClasses) configClasses += c.configClasses;
@@ -51,16 +53,16 @@ export default {
 
     // main.py
     if (has('fastapi')) {
-      files[`${pkg}/main.py`] = `from fastapi import FastAPI\nfrom pico_boot import init\nfrom pico_ioc import configuration, YamlTreeSource\n\n\n# Import-safe: nothing boots at import time. Run with uvicorn --factory.\ndef create_app() -> FastAPI:\n    config = configuration(YamlTreeSource("application.yaml"))\n    container = init(modules=["${pkg}"], config=config)\n    return container.get(FastAPI)\n\n\nif __name__ == "__main__":\n    import uvicorn\n\n    uvicorn.run(create_app(), host="0.0.0.0", port=8000)\n`;
+      files[`${pkg}/main.py`] = `from fastapi import FastAPI\nfrom pico_boot import init\nfrom pico_ioc import YamlTreeSource, configuration\n\n\n# Import-safe: nothing boots at import time. Run with uvicorn --factory.\ndef create_app() -> FastAPI:\n    config = configuration(YamlTreeSource("application.yaml"))\n    container = init(modules=["${pkg}"], config=config)\n    return container.get(FastAPI)\n\n\nif __name__ == "__main__":\n    import uvicorn\n\n    uvicorn.run(create_app(), host="0.0.0.0", port=8000)\n`;
     } else {
-      files[`${pkg}/main.py`] = `import asyncio\n\nfrom pico_boot import init\nfrom pico_ioc import configuration, YamlTreeSource\n\nfrom ${pkg}.services import ExampleService\n\n\nasync def main():\n    config = configuration(YamlTreeSource("application.yaml"))\n    container = init(modules=["${pkg}"], config=config)\n    service = await container.aget(ExampleService)\n    print(service.greet("world"))\n    await container.ashutdown()\n\n\nif __name__ == "__main__":\n    asyncio.run(main())\n`;
+      files[`${pkg}/main.py`] = `import asyncio\n\nfrom pico_boot import init\nfrom pico_ioc import YamlTreeSource, configuration\n\nfrom ${pkg}.services import ExampleService\n\n\nasync def main():\n    config = configuration(YamlTreeSource("application.yaml"))\n    container = init(modules=["${pkg}"], config=config)\n    service = await container.aget(ExampleService)\n    print(service.greet("world"))\n    await container.ashutdown()\n\n\nif __name__ == "__main__":\n    asyncio.run(main())\n`;
     }
 
     // services.py
     const hasPydantic = has('pydantic');
     let svcImports = `from pico_ioc import component\n`;
     if (hasPydantic) svcImports += `from pico_pydantic import validate\n`;
-    svcImports += serviceImports;
+    svcImports += `\nfrom ${pkg}.config import AppSettings\n` + serviceImports;
     const validateDeco = hasPydantic ? '    @validate\n' : '';
     files[`${pkg}/services.py`] = `${svcImports}\n\n@component\nclass ExampleService:\n    def __init__(self, ${serviceDeps.join(', ')}):\n${serviceAssigns.join('\n')}\n\n${validateDeco}    def greet(self, name: str) -> str:\n        return f"Hello {name} from {self.config.name}!"\n`;
 
@@ -69,7 +71,10 @@ export default {
 
     // pyproject.toml
     const depsStr = deps.map((d) => `    ${d},`).join('\n');
-    files['pyproject.toml'] = `[build-system]\nrequires = ["setuptools>=69.0", "wheel"]\nbuild-backend = "setuptools.build_meta"\n\n[project]\nname = "${config.projectName}"\nversion = "0.1.0"\ndescription = "${config.description}"\nrequires-python = ">=${config.pythonVersion}"\ndependencies = [\n${depsStr}\n]\n\n[tool.setuptools.packages.find]\nwhere = ["."]\n`;
+    const devStr = devDeps.length
+      ? `\n[project.optional-dependencies]\ndev = [\n${devDeps.map((d) => `    ${d},`).join('\n')}\n]\n`
+      : '';
+    files['pyproject.toml'] = `[build-system]\nrequires = ["setuptools>=69.0", "wheel"]\nbuild-backend = "setuptools.build_meta"\n\n[project]\nname = "${config.projectName}"\nversion = "0.1.0"\ndescription = "${config.description}"\nrequires-python = ">=${config.pythonVersion}"\ndependencies = [\n${depsStr}\n]\n${devStr}\n[tool.setuptools.packages.find]\nwhere = ["."]\n`;
 
     // requirements.txt
     files['requirements.txt'] = reqs.join('\n') + '\n';
@@ -91,7 +96,7 @@ export default {
       : `curl -sL https://raw.githubusercontent.com/dperezcabrera/pico-skills/main/install.sh | bash -s -- ${skillPkgs.join(' ')}`;
     const skillsSection = `\n## AI-assisted development\n\nInstall the pico skills for Claude Code / OpenAI Codex in this project:\n\n\`\`\`bash\n${skillsCmd}\n\`\`\`\n`;
 
-    files['README.md'] = `# ${config.projectName}\n\n${config.description}\n\n## Setup\n\n\`\`\`bash\npython -m venv .venv\nsource .venv/bin/activate\npip install -e .\n\`\`\`\n${run}\n## Modules\n\n${moduleList}\n${skillsSection}`;
+    files['README.md'] = `# ${config.projectName}\n\n${config.description}\n\n## Setup\n\n\`\`\`bash\npython -m venv .venv\nsource .venv/bin/activate\npip install -e ${devDeps.length ? '".[dev]"' : '.'}\n\`\`\`\n${run}\n## Modules\n\n${moduleList}\n${skillsSection}`;
 
     // CLAUDE.md — context for AI coding assistants
     const runCmd = has('fastapi')

@@ -23,6 +23,8 @@ RUN node --input-type=module -e 'const { PICO_VERSIONS } = await import("file://
     "setuptools>=69.0" \
     "wheel"
 
+RUN pip install --no-cache-dir "ruff==0.17.5"
+
 RUN git config --global user.email "test@test.com" \
  && git config --global user.name "test"
 
