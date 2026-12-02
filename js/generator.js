@@ -39,7 +39,8 @@ export class Generator {
     const files = {};
 
     for (const tool of active) {
-      const result = tool.generate(config);
+      // each tool also sees what the ones registered before it contributed
+      const result = tool.generate(config, contributions);
       const toolFiles = result.files || {};
       for (const [path, content] of Object.entries(toolFiles)) {
         files[path] = content;

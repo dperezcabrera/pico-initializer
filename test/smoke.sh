@@ -9,6 +9,8 @@ FAIL=0
 ERRORS=""
 
 combo_count=$((1 << ${#MODULES[@]}))
+# one extra combo with every module: the ones below would multiply the matrix by 32
+EXTRA=(scheduling httpx redis rabbitmq kafka)
 
 echo "=== pico-initializer smoke test ==="
 echo "Testing $combo_count module combinations"
@@ -19,7 +21,7 @@ echo ""
 echo "── Phase 1: generate + compile ──"
 echo ""
 
-for ((mask=0; mask<combo_count; mask++)); do
+for ((mask=0; mask<=combo_count; mask++)); do
     selected=()
     label="base"
     for ((i=0; i<${#MODULES[@]}; i++)); do
@@ -27,6 +29,10 @@ for ((mask=0; mask<combo_count; mask++)); do
             selected+=("${MODULES[i]}")
         fi
     done
+
+    if (( mask == combo_count )); then
+        selected=("${MODULES[@]}" "${EXTRA[@]}")
+    fi
 
     if [ ${#selected[@]} -gt 0 ]; then
         label=$(IFS=+; echo "${selected[*]}")
@@ -54,7 +60,7 @@ for ((mask=0; mask<combo_count; mask++)); do
 
     dir="${WORK}/test-${mask}"
     rm -rf "$dir"
-    printf "  [%2d/%-2d] %-50s " "$((mask+1))" "$combo_count" "$label"
+    printf "  [%2d/%-2d] %-50s " "$((mask+1))" "$((combo_count+1))" "$label"
 
     # Generate
     if ! node "$CLI" --output-dir "$dir" "$config" > /dev/null 2>&1; then
@@ -84,12 +90,23 @@ for ((mask=0; mask<combo_count; mask++)); do
         continue
     fi
 
+    # Tests load plugins explicitly: every selected pico package must be listed
+    missing=$(sed -n 's/^\(pico-[a-z-]*\).*/\1/p' "$dir/requirements.txt" \
+        | { grep -vx -e pico-ioc -e pico-boot || true; } | tr - _ \
+        | while read -r p; do grep -q "\"$p\"" "$dir/tests/conftest.py" || echo "$p"; done)
+    if [ -n "$missing" ]; then
+        echo "FAIL (conftest)"
+        FAIL=$((FAIL+1))
+        ERRORS="${ERRORS}\n  ${label}: not in conftest MODULES — $(echo $missing)"
+        continue
+    fi
+
     echo "OK"
     PASS=$((PASS+1))
 done
 
 echo ""
-echo "── Phase 1 results: ${PASS}/${combo_count} passed ──"
+echo "── Phase 1 results: ${PASS}/$((combo_count+1)) passed ──"
 echo ""
 
 # ── Phase 2: Runtime endpoint test (isolated venv, key combos) ───────────────
@@ -186,7 +203,7 @@ done
 
 echo ""
 echo "=== Final Results ==="
-echo "  Phase 1 (compile):  ${PASS}/${combo_count}"
+echo "  Phase 1 (compile):  ${PASS}/$((combo_count+1))"
 echo "  Phase 2 (runtime):  ${P2_PASS}/${#PHASE2_COMBOS[@]}"
 
 TOTAL_FAIL=$((FAIL + P2_FAIL))

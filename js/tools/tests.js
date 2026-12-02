@@ -10,7 +10,7 @@ export default {
     return config.includeTests === true;
   },
 
-  generate(config) {
+  generate(config, contributions) {
     const pkg = config.packageName;
     const hasFastapi = config.modules.includes('fastapi');
 
@@ -18,16 +18,14 @@ export default {
 from pico_ioc import YamlTreeSource, configuration
 `;
 
-    const PKG_OF = {
-      fastapi: 'pico_fastapi', sqlalchemy: 'pico_sqlalchemy', celery: 'pico_celery',
-      pydantic: 'pico_pydantic', auth: 'pico_client_auth',
-      'server-auth': 'pico_server_auth', actuator: 'pico_actuator',
-      resilience: 'pico_resilience', cache: 'pico_caching', otel: 'pico_otel',
-    };
     // Explicit list: pico-testing turns plugin auto-discovery off in tests, so
     // the composition does not depend on what else is installed in the venv.
-    const modules = [pkg]
-      .concat(config.modules.filter((m) => PKG_OF[m]).map((m) => PKG_OF[m]))
+    // Taken from what the module tools declare: tests.js is registered after them.
+    const picoModules = contributions
+      .flatMap((c) => c.requirements ?? [])
+      .filter((r) => r.startsWith('pico-'))
+      .map((r) => r.replace(/\[.*\]$/, '').replaceAll('-', '_'));
+    const modules = [pkg, ...picoModules]
       .map((m) => `    "${m}",\n`)
       .join('');
 
