@@ -19,6 +19,7 @@ RUN node --input-type=module -e 'const { PICO_VERSIONS } = await import("file://
     -r /tmp/pico-requirements.txt \
     "aiosqlite>=0.20.0" \
     "redis>=5.0" \
+    "uvicorn" \
     "httpx" \
     "setuptools>=69.0" \
     "wheel"
