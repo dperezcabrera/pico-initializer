@@ -30,7 +30,7 @@ class ExampleController:
         return {"message": message}
 `,
       },
-      dependencies: [dep('pico-fastapi')],
+      dependencies: [dep('pico-fastapi'), '"uvicorn"'],
       requirements: ['pico-fastapi', 'uvicorn'],
       yaml: `\nfastapi:\n  title: "${config.projectName}"\n  version: "0.1.0"\n`,
     };

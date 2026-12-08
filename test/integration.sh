@@ -291,6 +291,32 @@ fi
 
 echo ""
 
+# ─── Test 4: the embedded issuer's tokens pass the generated app's auth ─────
+
+echo "── Test 4: Auth flow ──"
+
+node "$CLI" --output-dir "$WORK/emb" '{"projectName":"emb","modules":["fastapi","auth","server-auth"]}'
+
+cd "$WORK/emb"
+if pip install -e . -q 2>/dev/null; then
+    python -m emb.main > /tmp/emb.log 2>&1 &
+    app=$!
+    curl -s -o /dev/null --retry 30 --retry-connrefused --retry-delay 1 http://localhost:8000/ || true
+    if python /opt/auth_flow.py http://localhost:8000 http://localhost:8000 admin@example.com changeme; then
+        PASS=$((PASS+1))
+    else
+        cat /tmp/emb.log
+        FAIL=$((FAIL+1))
+    fi
+    kill "$app"
+    pip uninstall -y emb -q 2>/dev/null || true
+else
+    echo "    install: FAIL"
+    FAIL=$((FAIL+1))
+fi
+
+echo ""
+
 # ─── Results ─────────────────────────────────────────────────────────────────
 
 TOTAL=$((PASS + FAIL))

@@ -27,6 +27,7 @@ RUN node --input-type=module -e 'const { PICO_VERSIONS } = await import("file://
     "wheel"
 
 COPY test/integration.sh /opt/integration.sh
+COPY test/auth_flow.py /opt/auth_flow.py
 RUN chmod +x /opt/integration.sh
 
 ENTRYPOINT ["/opt/integration.sh"]

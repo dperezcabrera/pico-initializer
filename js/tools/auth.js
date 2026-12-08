@@ -41,11 +41,29 @@ class SecureController:
 `;
     }
 
+    // The client must name the issuer that actually signs: the embedded server,
+    // else the pico-auth container, else an external one the user fills in.
+    // Pico issuers sign post-quantum, so refuse anything else; an external one
+    // keeps the library default, which also accepts RS256.
+    let issuer = 'http://localhost:8081';
+    let audience = 'my-api';
+    let picoIssuer = true;
+    if (config.modules.includes('server-auth')) {
+      issuer = 'http://localhost:8000';
+      audience = config.projectName;
+    } else if (config.includeAuthServer) {
+      issuer = 'http://localhost:8100';
+      audience = config.projectName;
+    } else {
+      picoIssuer = false;
+    }
+    const pqOnly = picoIssuer ? '  accepted_algorithms: ["ML-DSA-87"]\n' : '';
+
     const result = {
       files,
       dependencies: [dep('pico-client-auth')],
       requirements: ['pico-client-auth'],
-      yaml: `\nauth_client:\n  enabled: true\n  issuer: "http://localhost:8081"\n  audience: "my-api"\n`,
+      yaml: `\nauth_client:\n  enabled: true\n  issuer: "${issuer}"\n  audience: "${audience}"\n${pqOnly}`,
     };
 
     return result;

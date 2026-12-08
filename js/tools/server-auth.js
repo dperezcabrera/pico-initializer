@@ -46,7 +46,7 @@ export default {
       },
       dependencies: [dep('pico-server-auth')],
       requirements: ['pico-server-auth'],
-      yaml: `\nserver_auth:\n  issuer: "http://localhost:8000"\n  audience: "${config.projectName}"\n  auto_create_admin: true\n  admin_email: "admin@example.com"\n  admin_password: "changeme"\n`,
+      yaml: `\nserver_auth:\n  issuer: "http://localhost:8000"\n  audience: "${config.projectName}"\n  auto_create_admin: true\n  admin_email: "admin@example.com"\n  admin_password: "changeme"\n  algorithm: "ML-DSA-87"\n  # Set a persistent directory outside version control, or every restart\n  # invalidates the tokens.\n  # key_dir: "/var/lib/${config.projectName}/keys"\n`,
     };
   },
 };
